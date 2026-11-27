@@ -59,9 +59,26 @@ def test_idx_cron_watchdog_still_guards_the_schedule() -> None:
     """The version bump must not drop the behaviour the watchdog exists for."""
     watchdog = (WORKFLOWS_DIR / "idx-cron-watchdog.yml").read_text(encoding="utf-8")
 
-    assert 'cron: "45 21 * * *"' in watchdog
+    assert 'cron: "0 6 * * *"' in watchdog
     assert "workflow_dispatch:" in watchdog
     assert "/actions/workflows/daily.yml/runs?event=schedule" in watchdog
-    assert "timedelta(hours=5)" in watchdog
+    assert "timedelta(hours=12)" in watchdog
     assert "/actions/workflows/daily.yml/dispatches" in watchdog
     assert "actions: write" in watchdog
+
+
+def test_idx_cron_watchdog_window_is_never_narrower_than_six_hours() -> None:
+    """The window must cover GitHub's 4-10h cron lag.
+
+    The watchdog runs at 06:00 UTC while the collector runs requested at 20:07
+    and 20:37 UTC really land between 00:16 and 04:56 UTC. A window under six
+    hours can miss those runs and silently re-introduce the false-positive.
+    """
+    watchdog = (WORKFLOWS_DIR / "idx-cron-watchdog.yml").read_text(encoding="utf-8")
+
+    match = re.search(r"timedelta\(hours=(\d+)\)", watchdog)
+    assert match, "watchdog must compute its window with timedelta(hours=N)"
+    assert int(match.group(1)) >= 6, (
+        f"cutoff window is {match.group(1)}h; it must stay >= 6h to cover "
+        "GitHub's 4-10h cron delay"
+    )
