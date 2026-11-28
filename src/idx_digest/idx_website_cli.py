@@ -456,6 +456,18 @@ def collect(
         "--confirm-publish",
         help="Required acknowledgement that the run may contact IDX, call AI, and write to Synapse.",
     ),
+    rules_only: bool = typer.Option(
+        False,
+        "--rules-only",
+        help="Metadata-only collection: keep the official PDF URL, never download attachments or call AI.",
+    ),
+    max_source_requests: int | None = typer.Option(
+        None,
+        "--max-source-requests",
+        min=1,
+        max=500,
+        help="Cap IDX requests for this window. Defaults to SYNAPSE_DAILY_MAX_SOURCE_REQUESTS.",
+    ),
 ) -> None:
     """Collect a bounded IDX window and persist checkpoint only after processing success."""
     if not enable_source:
@@ -466,6 +478,10 @@ def collect(
     _validate_explicit_timestamp(start, "--start")
     _validate_explicit_timestamp(end, "--end")
     settings = Settings()
+    if max_source_requests is not None:
+        settings = settings.model_copy(
+            update={"synapse_daily_max_source_requests": max_source_requests}
+        )
     try:
         start_at = parse_boundary(start, settings.app_timezone)
         end_at = parse_boundary(end, settings.app_timezone)
@@ -484,6 +500,7 @@ def collect(
         checkpoint=checkpoint,
         run_mode="MANUAL_BACKFILL",
         schedule_enabled=False,
+        rules_only=rules_only,
     )
 
 

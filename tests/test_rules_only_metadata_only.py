@@ -185,3 +185,27 @@ def test_metadata_only_marks_download_status_skipped(tmp_path) -> None:
     assert all(a.local_path is None for a in attachments)
     assert all(a.source_url for a in attachments)
     assert all(a.metadata.get("downloadStatus") == "SKIPPED" for a in attachments)
+
+def test_metadata_only_wide_probe_window_stays_under_ten_requests(tmp_path) -> None:
+    """A 200-row metadata-only window must cost far fewer than 10 requests.
+
+    The 2026-11-20 incident burned 98 of 100 requests per window on attachment
+    downloads. The listing itself costs 1-2 requests regardless of row count.
+    """
+    base = datetime(2026, 11, 25, 1, 0, 0, tzinfo=JAKARTA)
+    rows = [
+        _announcement(i, (base + timedelta(minutes=i)).strftime("%Y%m%d%H%M%S"))
+        for i in range(200)
+    ]
+    client = RecordingClient(rows)
+
+    result = _source(client, tmp_path, metadata_only=True).collect_window(
+        start_at=base, end_at=base + timedelta(hours=48)
+    )
+
+    assert client.request_count < 10, (
+        f"metadata-only 200-row window used {client.request_count} requests; "
+        "attachment downloads must not have returned"
+    )
+    assert len(result.disclosures) == 200
+    assert client.download_calls == []
