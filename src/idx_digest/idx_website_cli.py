@@ -341,6 +341,7 @@ def _run_collection(
         page_size=min(settings.idx_page_size, 100),
         max_pages=10,
         timezone_name=settings.app_timezone,
+        metadata_only=rules_only,
     )
 
     def client_factory(client_settings: Settings) -> SourceStateSynapseClient:

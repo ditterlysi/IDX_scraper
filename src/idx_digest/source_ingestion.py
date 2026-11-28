@@ -172,7 +172,7 @@ class SourceIngestionRunner:
             )
         _http_url(disclosure.source_url)
         for attachment in disclosure.attachments:
-            if attachment.local_path is None:
+            if attachment.local_path is None and not self.rules_only:
                 raise SourceContractError(
                     f"{disclosure.external_id}: current source-neutral runner requires staged local attachments"
                 )

@@ -207,6 +207,7 @@ class IdxWebsiteSource:
         wide_page_size: int = 200,
         max_wide_page_size: int = 1000,
         timezone_name: str = "Asia/Jakarta",
+        metadata_only: bool = False,
     ) -> None:
         if page_size < 1 or page_size > 100:
             raise ValueError("page_size must be between 1 and 100")
@@ -226,6 +227,7 @@ class IdxWebsiteSource:
         self.wide_page_size = wide_page_size
         self.max_wide_page_size = max_wide_page_size
         self.timezone = ZoneInfo(timezone_name)
+        self.metadata_only = metadata_only
         self._pending_checkpoint: IdxWebsiteCheckpoint | None = None
 
     def _metadata_params(
@@ -545,6 +547,7 @@ class IdxWebsiteSource:
         attachment_policy_skips: list[dict[str, str]] = []
         request_budget_deferred = False
         request_budget_deferred_row_id: str | None = None
+        metadata_only_attachments = 0
         newest_at: datetime | None = None
 
         for raw_id, item, announced_at in ordered_candidates:
@@ -604,6 +607,24 @@ class IdxWebsiteSource:
             attachments: list[SourceAttachment] = []
             attachment_unavailable = False
             for attachment_raw in selected_attachment_rows:
+                if self.metadata_only:
+                    # Lightweight collection: keep the official PDF URL but do
+                    # not spend a request budget slot downloading it. The
+                    # disclosure still reaches the reader with a working link.
+                    attachments.append(
+                        SourceAttachment(
+                            filename=_display_filename(attachment_raw),
+                            source_url=_official_attachment_url(
+                                self.client.base_url, attachment_raw.get("FullSavePath")
+                            ),
+                            metadata={
+                                "idxIsAttachment": bool(attachment_raw.get("IsAttachment")),
+                                "downloadStatus": "SKIPPED",
+                            },
+                        )
+                    )
+                    metadata_only_attachments += 1
+                    continue
                 try:
                     attachment, cache_hit = self._stage_attachment(attachment_raw)
                 except IdxRequestBudgetExceededError:
@@ -718,6 +739,8 @@ class IdxWebsiteSource:
             "attachmentCacheHits": attachment_cache_hits,
             "downloadedBytes": self.client.downloaded_bytes,
             "authoritativeCoverageAllowed": False,
+            "metadataOnly": self.metadata_only,
+            "attachmentsMetadataOnly": metadata_only_attachments,
         }
         if "widePageProbeSize" in pagination:
             diagnostics["widePageProbeSize"] = pagination["widePageProbeSize"]
