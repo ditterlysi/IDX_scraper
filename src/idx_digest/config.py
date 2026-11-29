@@ -57,7 +57,7 @@ class Settings(BaseSettings):
     # expensive per-ticker reconstruction. This remains available for explicit
     # manual audit mode, but Synapse daily mode disables ticker fan-out.
     idx_wide_page_probe_size: int = Field(default=200, ge=50, le=1000)
-    idx_wide_page_probe_max_size: int = Field(default=1000, ge=200, le=2000)
+    idx_wide_page_probe_max_size: int = Field(default=1000, ge=200, le=5000)
     idx_ticker_shard_delay_seconds: float = Field(default=1.0, ge=0.0, le=30.0)
     idx_ticker_shard_jitter_seconds: float = Field(default=0.20, ge=0.0, le=5.0)
     idx_ticker_shard_burst_size: int = Field(default=25, ge=1, le=200)

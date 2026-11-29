@@ -217,8 +217,8 @@ class IdxWebsiteSource:
             raise ValueError("wide_page_size must be at least page_size")
         if max_wide_page_size < wide_page_size:
             raise ValueError("max_wide_page_size must be at least wide_page_size")
-        if max_wide_page_size > 2000:
-            raise ValueError("max_wide_page_size must not exceed 2000")
+        if max_wide_page_size > 5000:
+            raise ValueError("max_wide_page_size must not exceed 5000")
         self.client = client
         self.checkpoint_store = checkpoint_store
         self.staging_dir = Path(staging_dir).expanduser().resolve()
