@@ -340,6 +340,7 @@ def _run_collection(
         staging_dir=staging_dir,
         page_size=min(settings.idx_page_size, 100),
         max_pages=10,
+        max_wide_page_size=settings.idx_wide_page_probe_max_size,
         timezone_name=settings.app_timezone,
         metadata_only=rules_only,
     )
