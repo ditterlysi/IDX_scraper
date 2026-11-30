@@ -30,6 +30,10 @@ class _Observed(Exception):
 
 
 def test_collect_forwards_wide_page_probe_max_size(monkeypatch, tmp_path) -> None:
+    # Settings() requires these even though the test never contacts Synapse; CI
+    # has no .env to fall back on.
+    monkeypatch.setenv("SYNAPSE_INTERNAL_BASE_URL", "https://synapse.example")
+    monkeypatch.setenv("SYNAPSE_INGESTION_SECRET", "test-secret")
     monkeypatch.setenv("IDX_WIDE_PAGE_PROBE_MAX_SIZE", "2000")
     monkeypatch.setenv("IDX_DAILY_ENABLED", "false")
 
