@@ -1,5 +1,7 @@
 from __future__ import annotations  # noqa: I001
 
+import sys
+import time
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -71,6 +73,14 @@ def checkpoint_payload(checkpoint: IdxWebsiteCheckpoint) -> dict[str, object]:
     }
 
 
+# The production Synapse Worker can briefly reject internal calls during
+# in-flight secret rotation or a Worker redeploy. Observed as sporadic 401 on
+# 2026-11-29/30 (runs #236/#237) where the very next scheduled run succeeded.
+# These statuses are worth one bounded retry ladder; every other 4xx is fatal.
+_TRANSIENT_STATUS_CODES = frozenset({401, 403, 429, 500, 502, 503, 504})
+_RETRY_BACKOFF_SECONDS = (5.0, 15.0, 45.0)
+
+
 class SourceStateSynapseClient(SynapseClient):
     """Synapse client that tags source runs and persists source reliability state."""
 
@@ -81,12 +91,14 @@ class SourceStateSynapseClient(SynapseClient):
         source_id: str,
         source_request_counter: Callable[[], int] | None = None,
         transport: httpx.BaseTransport | None = None,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         super().__init__(settings, transport=transport)
         self.source_id = source_id
         self.source_request_counter = source_request_counter
         self.checkpoint_eligible_external_ids: set[str] = set()
         self._external_id_by_disclosure_id: dict[str, str] = {}
+        self._sleep = sleep
 
     def _request_without_model(
         self,
@@ -94,12 +106,32 @@ class SourceStateSynapseClient(SynapseClient):
         path: str,
         payload: dict[str, object] | None = None,
     ) -> dict[str, Any]:
-        response = self._client.request(method, path, json=payload)
-        response.raise_for_status()
-        data = response.json()
-        if not isinstance(data, dict):
-            raise ValueError("Synapse source-state API returned a non-object response")
-        return data
+        last_transient: httpx.HTTPStatusError | httpx.TransportError | None = None
+        for attempt, backoff in enumerate((*_RETRY_BACKOFF_SECONDS, 0.0)):
+            try:
+                response = self._client.request(method, path, json=payload)
+                response.raise_for_status()
+            except httpx.HTTPStatusError as exc:
+                if exc.response.status_code not in _TRANSIENT_STATUS_CODES:
+                    raise
+                last_transient = exc
+            except httpx.TransportError as exc:
+                last_transient = exc
+            else:
+                data = response.json()
+                if not isinstance(data, dict):
+                    raise ValueError("Synapse source-state API returned a non-object response")
+                return data
+            if backoff:
+                print(
+                    f"[IDX] Synapse internal {method} {path} failed "
+                    f"(transient, attempt {attempt + 1}/{len(_RETRY_BACKOFF_SECONDS) + 1}), "
+                    f"retrying in {backoff:g}s: {last_transient}",
+                    file=sys.stderr,
+                )
+                self._sleep(backoff)
+        assert last_transient is not None
+        raise last_transient
 
     def get_source_state(self) -> dict[str, Any]:
         source_id = quote(self.source_id, safe="")
