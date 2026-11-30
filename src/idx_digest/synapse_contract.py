@@ -33,6 +33,7 @@ ProcessingStatus = Literal[
     "READY",
     "PARTIAL",
     "FAILED",
+    "ARCHIVED",
 ]
 Materiality = Literal["HIGH", "MEDIUM", "LOW", "ROUTINE"]
 Impact = Literal[
