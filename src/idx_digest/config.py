@@ -37,6 +37,11 @@ class Settings(BaseSettings):
     openrouter_http_referer: str = ""
     openrouter_app_title: str = "Synapse IDX Engine"
 
+    # Comma-separated fallback model chain for the openrouter backend. Order is
+    # priority: the first entry is tried after the primary fails transiently.
+    # Empty disables the chain and keeps the single-model behavior.
+    ai_fallback_models: str = ""
+
     idx_base_url: str = "https://www.idx.id"
     idx_page_size: int = Field(default=50, ge=1, le=200)
     idx_request_delay_seconds: float = Field(default=0.35, ge=0)
@@ -146,3 +151,8 @@ class Settings(BaseSettings):
     def ensure_directories(self) -> None:
         for child in ("raw", "text", "companies", "logs", "traces", "runs", "recovery"):
             (self.data_dir / child).mkdir(parents=True, exist_ok=True)
+
+    @property
+    def ai_fallback_models_list(self) -> list[str]:
+        """Parsed fallback chain; blanks dropped, duplicates preserved as-is."""
+        return [item.strip() for item in self.ai_fallback_models.split(",") if item.strip()]
