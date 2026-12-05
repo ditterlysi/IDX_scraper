@@ -349,3 +349,30 @@ def test_resolve_openrouter_returns_chain_factory_when_configured(tmp_path) -> N
     assert isinstance(summarizer, FallbackChainSummarizer)
     assert summarizer.models == ["claude-opus-4-8", "gpt-6-luna", "hy4-flash"]
     summarizer.close()
+
+
+def test_each_chain_member_gets_isolated_settings_copy(tmp_path) -> None:
+    settings = _settings(tmp_path)
+    created_settings: list[Settings] = []
+
+    def recording_factory(runtime_settings, observer=None, **_kwargs):
+        created_settings.append(runtime_settings)
+        return _StubProvider(
+            runtime_settings, observer,
+            result={"ok": True, "model": runtime_settings.openrouter_model},
+            model=runtime_settings.openrouter_model,
+        )
+
+    summarizer = FallbackChainSummarizer(
+        settings, models=["claude-opus-4-8", "gpt-6-luna"], primary_factory=recording_factory,
+    )
+
+    # Distinct objects, distinct primary model values.
+    assert created_settings[0] is not created_settings[1]
+    assert created_settings[0].openrouter_model == "claude-opus-4-8"
+    assert created_settings[1].openrouter_model == "gpt-6-luna"
+
+    # Mutating one member's copy must not leak into the other member's copy.
+    created_settings[0].openrouter_model = "mutated"
+    assert created_settings[1].openrouter_model == "gpt-6-luna"
+    summarizer.close()
