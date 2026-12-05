@@ -118,24 +118,8 @@ jobs:
       SYNAPSE_DAILY_ENABLED: "true"
       APP_TIMEZONE: Asia/Jakarta
       SYNAPSE_DAILY_TRANSPORT: http
-      # Scheduled AI analysis via AppsheetRouter (OpenAI-compatible). The chain
-      # is advanced by the engine; routing-level fallbacks stay disabled.
-      AI_PROVIDER: openrouter
-      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-      OPENROUTER_BASE_URL: https://api-appsheetrouter.qxifii.easypanel.host/v1
-      OPENROUTER_MODEL: claude-opus-4-8
-      OPENROUTER_PROVIDER: appsheetrouter
-      AI_FALLBACK_MODELS: gpt-6-luna,hy4-flash,glm-5.3-flash,deepseek-v4.1-flash-1017
-      OPENROUTER_REQUIRE_PARAMETERS: "false"
-      OPENROUTER_ALLOW_FALLBACKS: "false"
       SYNAPSE_DAILY_MAX_SOURCE_REQUESTS: "100"
       SYNAPSE_DAILY_MAX_RUN_SECONDS: "4800"
-      SYNAPSE_DAILY_MAX_AI_DOCUMENTS: "100"
-      # Keep AI concurrency low for a cross-provider chain on one router so a
-      # rate-limited upstream does not cascade into the whole chain at once.
-      LLM_CONCURRENCY: "2"
-      LLM_PER_ANNOUNCEMENT_CONCURRENCY: "2"
-      LLM_DOCUMENT_CHUNK_CONCURRENCY: "2"
       SYNAPSE_DAILY_ALLOW_HISTORICAL_BACKFILL: "false"
       SYNAPSE_DAILY_ALLOW_TICKER_FANOUT: "false"
 
@@ -161,7 +145,7 @@ jobs:
       - name: Run daily collector
         run: |
           set -o pipefail
-          synapse-idx-website daily --confirm-schedule | tee idx-daily-report.json
+          synapse-idx-website daily --confirm-schedule --rules-only | tee idx-daily-report.json
 
       # Read-only Synapse source-state check. It does not contact IDX or AI and
       # cannot advance the checkpoint. continue-on-error keeps observability

@@ -17,21 +17,7 @@ def test_daily_workflow_keeps_production_guardrails() -> None:
     assert "tesseract-ocr-eng" in workflow
     assert "tesseract-ocr-ind" in workflow
     assert "set -o pipefail" in workflow
-    assert "synapse-idx-website daily --confirm-schedule | tee idx-daily-report.json" in workflow
-    assert "--rules-only" not in workflow
-    # Scheduled AI analysis is active with the AppsheetRouter fallback chain.
-    assert "AI_PROVIDER: openrouter" in workflow
-    assert "OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}" in workflow
-    assert "OPENROUTER_BASE_URL: https://api-appsheetrouter.qxifii.easypanel.host/v1" in workflow
-    assert "OPENROUTER_MODEL: claude-opus-4-8" in workflow
-    assert "OPENROUTER_PROVIDER: appsheetrouter" in workflow
-    assert (
-        "AI_FALLBACK_MODELS: gpt-6-luna,hy4-flash,glm-5.3-flash,deepseek-v4.1-flash-1017"
-        in workflow
-    )
-    assert 'OPENROUTER_REQUIRE_PARAMETERS: "false"' in workflow
-    assert 'OPENROUTER_ALLOW_FALLBACKS: "false"' in workflow
-    assert 'LLM_CONCURRENCY: "2"' in workflow
+    assert "synapse-idx-website daily --confirm-schedule --rules-only | tee idx-daily-report.json" in workflow
     assert "cancel-in-progress: false" in workflow
     assert "actions: read" in workflow
     assert "contents: read" in workflow
